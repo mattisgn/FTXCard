@@ -5,7 +5,7 @@ class SwegonModbusAirflowCard extends HTMLElement {
 
   static getStubConfig(hass) {
     const findEntity = (domain, suffix) => {
-      const fallback = `${domain}.swegon_casa_r5_h_${suffix}`;
+      const fallback = `${domain}.swegon_${suffix}`;
       if (!hass || !hass.states) return fallback;
       const keys = Object.keys(hass.states);
       const swegonMatch = keys.find(
@@ -19,22 +19,22 @@ class SwegonModbusAirflowCard extends HTMLElement {
     };
 
     return {
-      title: "Swegon CASA R5-H",
-      climate_entity: findEntity("climate", "hrv"),
+      title: "Swegon CASA R5h",
+      climate_entity: findEntity("climate", "casa_r5h"),
       mode_select_entity: findEntity("select", "operating_mode"),
       outdoor_temp_entity: findEntity("sensor", "fresh_air_temperature"),
       pre_reheat_temp_entity: findEntity("sensor", "supply_air_before_re_heater_temperature"),
-      supply_temp_entity: findEntity("sensor", "supply_air_temperature"),
+      supply_temp_entity: findEntity("sensor", "heated_supply_air_temperature"),
       extract_temp_entity: findEntity("sensor", "extract_air_temperature"),
       exhaust_temp_entity: findEntity("sensor", "exhaust_air_temperature"),
       supply_flow_entity: findEntity("sensor", "supply_air_flow"),
       extract_flow_entity: findEntity("sensor", "exhaust_air_flow"),
       supply_fan_entity: findEntity("sensor", "supply_fan_speed"),
-      extract_fan_entity: findEntity("sensor", "exhaust_fan_speed"),
+      extract_fan_entity: findEntity("sensor", "extract_fan_speed"),
       reheat_entity: findEntity("sensor", "re_heater_output"),
       efficiency_entity: findEntity("sensor", "heat_exchanger_efficiency"),
       heat_recovery_entity: findEntity("sensor", "recovered_heat_power"),
-      humidity_entity: findEntity("sensor", "air_relative_humidity"),
+      humidity_entity: findEntity("sensor", "air_rh"),
       night_cooling_active_entity: findEntity("binary_sensor", "summer_night_cooling_active"),
       fireplace_switch_entity: findEntity("switch", "fireplace_function"),
       alarm_entity: findEntity("binary_sensor", "active_alarm"),
@@ -95,16 +95,23 @@ class SwegonModbusAirflowCard extends HTMLElement {
 
   _selectOption(option) {
     if (!this._hass) return;
-    if (this._config.climate_entity && this._hass.states[this._config.climate_entity]) {
-      this._hass.callService("climate", "set_preset_mode", {
-        entity_id: this._config.climate_entity,
-        preset_mode: option,
-      });
-    } else if (this._config.mode_select_entity) {
+    if (this._config.mode_select_entity && this._hass.states[this._config.mode_select_entity]) {
       this._hass.callService("select", "select_option", {
         entity_id: this._config.mode_select_entity,
         option,
       });
+    } else if (this._config.climate_entity && this._hass.states[this._config.climate_entity]) {
+      if (option === "Stopped") {
+        this._hass.callService("climate", "set_hvac_mode", {
+          entity_id: this._config.climate_entity,
+          hvac_mode: "off",
+        });
+      } else {
+        this._hass.callService("climate", "set_fan_mode", {
+          entity_id: this._config.climate_entity,
+          fan_mode: option,
+        });
+      }
     }
   }
 
@@ -162,13 +169,11 @@ class SwegonModbusAirflowCard extends HTMLElement {
     const hasFireplace = Boolean(this._hass?.states[this._config.fireplace_switch_entity]);
 
     const presetOptions =
-      climateState?.attributes?.preset_modes ||
       this._hass?.states[this._config.mode_select_entity]?.attributes?.options ||
-      ["Stopped", "Away", "Home", "Boost", "Travelling"];
+      ["Stopped", ...(climateState?.attributes?.fan_modes || ["Away", "Home", "Boost", "Travelling"])];
     const currentMode =
-      climateState?.attributes?.preset_mode ||
       this._hass?.states[this._config.mode_select_entity]?.state ||
-      "";
+      (isOff ? "Stopped" : climateState?.attributes?.fan_mode || "");
 
     const activity = fSA ?? (qSA ? Math.min(100, qSA) : isOff ? 0 : 50);
     const animDur =
@@ -192,14 +197,7 @@ class SwegonModbusAirflowCard extends HTMLElement {
           box-shadow: var(--ha-card-box-shadow, 0 6px 20px rgba(0,0,0,0.18));
           font-family: var(--paper-font-body1_-_font-family, system-ui, sans-serif);
         }
-        .header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-          margin-bottom: 12px;
-        }
+        .header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
         .title-wrap { display: flex; align-items: center; gap: 10px; }
         .brand-mark { width: 34px; height: 34px; flex-shrink: 0; }
         .title { font-size: 1.12rem; font-weight: 700; line-height: 1.15; }
@@ -339,7 +337,7 @@ class SwegonModbusAirflowCard extends HTMLElement {
             <text x="26" y="194" fill="${cEX}" font-size="15" font-weight="700">${tEX !== null ? `${tEX} °C` : "–"}</text>
 
             <rect x="372" y="152" width="132" height="56" rx="10" fill="rgba(15,23,42,0.85)" stroke="${cSA}" stroke-width="1.6"/>
-            <text x="382" y="168" fill="currentColor" opacity="0.78" font-size="10">Supply Air →</text>
+            <text x="382" y="168" fill="currentColor" opacity="0.78" font-size="10">Heated Supply →</text>
             <text x="382" y="186" fill="${cSA}" font-size="15" font-weight="700">${tSA !== null ? `${tSA} °C` : "–"}</text>
             <text x="382" y="200" fill="currentColor" opacity="0.72" font-size="9.5">
               ${fSA !== null ? `Fan ${fSA}%` : ""}${qSA !== null ? ` · ${qSA} l/s` : ""}

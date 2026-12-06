@@ -6,6 +6,6 @@
   </picture>
 </p>
 
-# Swegon CASA HRV Airflow & Heat Recovery Card (v4.0.0)
+# Swegon CASA HRV Airflow & Heat Recovery Card (v4.1.0)
 
-Visual Lovelace card tailored for the English `swegon_modbus_tcp` v4.0.0 integration. Displays animated airflows, all four channel temperatures, rotor efficiency, recovered heat (`W` / `kWh/day`), Summer Night Cooling status, and direct mode/setpoint controls (`Stopped`, `Away`, `Home`, `Boost`, `Travelling`).
+Aligned with the `hjemmeautomasjon.no` entity names (`climate.swegon_casa_r5h`, `sensor.swegon_fresh_air_temperature`, `sensor.swegon_heated_supply_air_temperature`, `sensor.swegon_air_rh`, etc.).
